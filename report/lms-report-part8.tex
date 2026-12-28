@@ -1,0 +1,379 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------
+%  Encoding, fonts, layout
+% ------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm,headheight=14pt]{geometry}
+\usepackage{microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage[most]{tcolorbox}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc,backgrounds}
+\usepackage{hyperref}
+
+\setlength{\emergencystretch}{3em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\linespread{1.06}
+\setlist{itemsep=0.2em,topsep=0.3em}
+\renewcommand{\arraystretch}{1.25}
+
+% ------------------------------------------------------------------
+%  Colours
+% ------------------------------------------------------------------
+\definecolor{accent}{HTML}{0B6E69}
+\definecolor{codebg}{HTML}{F6F8FA}
+\definecolor{codeframe}{HTML}{D0D7DE}
+\definecolor{kw}{HTML}{8250DF}
+\definecolor{str}{HTML}{0A3069}
+\definecolor{cmt}{HTML}{6E7781}
+\definecolor{num}{HTML}{0550AE}
+\definecolor{notebg}{HTML}{EAF5F4}
+\definecolor{warnbg}{HTML}{FFF4E5}
+\definecolor{warnframe}{HTML}{D9822B}
+
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent,citecolor=accent}
+
+% ------------------------------------------------------------------
+%  Headings, header/footer
+% ------------------------------------------------------------------
+\titleformat{\section}{\Large\bfseries\color{accent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.6em}{0.7em}
+\titlespacing*{\subsection}{0pt}{1.2em}{0.5em}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyfoot[C]{\thepage}
+
+% ------------------------------------------------------------------
+%  Code listings
+% ------------------------------------------------------------------
+\lstdefinelanguage{JSON}{
+  morestring=[b]"
+}
+\lstdefinelanguage{TypeScript}{
+  keywords={const,let,function,return,if,else,export,import,from,type,interface,async,await,
+    new,throw,try,catch,for,of,true,false,null,undefined,extends,readonly,class,as,default},
+  sensitive=true, comment=[l]{//}, morecomment=[s]{/*}{*/},
+  morestring=[b]", morestring=[b]', morestring=[b]`}
+\lstdefinelanguage{Dockerfile}{
+  morekeywords={FROM,AS,RUN,COPY,WORKDIR,ENV,CMD,USER,EXPOSE,ARG,ENTRYPOINT},
+  sensitive=true, morecomment=[l]{\#}, morestring=[b]"
+}
+\lstdefinelanguage{nginx}{
+  morekeywords={server,listen,server_name,location,proxy_pass,proxy_set_header,
+    return,alias,root,ssl_certificate,ssl_certificate_key,client_max_body_size,
+    add_header,include,expires,proxy_read_timeout},
+  sensitive=true, morecomment=[l]{\#}, morestring=[b]"
+}
+\lstdefinelanguage{ini}{
+  morecomment=[l]{\#}, morecomment=[l]{;}, morestring=[b]",
+  moredelim=[s][\color{kw}\bfseries]{[}{]}
+}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{kw}\bfseries,
+  stringstyle=\color{str},
+  commentstyle=\color{cmt}\itshape,
+  numberstyle=\tiny\color{cmt},
+  backgroundcolor=\color{codebg},
+  frame=single, rulecolor=\color{codeframe}, framerule=0.4pt,
+  framesep=4pt, xleftmargin=6pt, xrightmargin=6pt,
+  aboveskip=0.8em, belowskip=0.6em,
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, breakatwhitespace=true,
+  postbreak=\mbox{\textcolor{cmt}{$\hookrightarrow$}\space},
+  showstringspaces=false, tabsize=4, upquote=true,
+  captionpos=b,
+  % UTF-8 French characters inside listings (listings is byte-oriented)
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1 {à}{{\`a}}1
+           {â}{{\^a}}1 {ç}{{\c{c}}}1 {î}{{\^i}}1 {ï}{{\"i}}1 {ô}{{\^o}}1
+           {ù}{{\`u}}1 {û}{{\^u}}1 {É}{{\'E}}1 {À}{{\`A}}1 {’}{{'}}1
+           {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1 {…}{{...}}1
+           {—}{{--}}1 {→}{{$\rightarrow$}}1
+}
+\lstdefinestyle{py}{language=Python,
+  morekeywords={async,await,self,None,True,False,yield,with,as},
+  emph={FastAPI,APIRouter,Depends,HTTPException,Annotated,BaseModel,Field,
+    Query,Request,UploadFile,BackgroundTasks,status},
+  emphstyle=\color{num}}
+\lstdefinestyle{ts}{language=TypeScript}
+\lstdefinestyle{sh}{language=bash,morekeywords={uv,pip,fastapi,sudo,git,docker,gcloud,alembic,pytest}}
+\lstdefinestyle{html}{language=HTML,morekeywords={block,endblock,extends,for,endfor,if,else,endif,url_for}}
+
+% ------------------------------------------------------------------
+%  Call-out boxes
+% ------------------------------------------------------------------
+\newtcolorbox{keyidea}[1][Key idea]{enhanced,breakable,colback=notebg,
+  colframe=accent,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\bfseries\small,title={#1}}
+\newtcolorbox{pitfall}[1][Pitfall]{enhanced,breakable,colback=warnbg,
+  colframe=warnframe,boxrule=0.6pt,arc=2pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\bfseries\small,title={#1}}
+
+% inline code: allow line breaks after underscores in long identifiers
+\newcommand{\codeunderscore}{\textunderscore\allowbreak}
+\newcommand{\code}[1]{\texorpdfstring{{\let\_\codeunderscore\texttt{#1}}}{#1}}
+\newcommand{\file}[1]{\texorpdfstring{{\let\_\codeunderscore\texttt{\color{accent}#1}}}{#1}}
+
+% ------------------------------------------------------------------
+%  TikZ styles shared by all report parts
+% ------------------------------------------------------------------
+\tikzset{
+  box/.style={draw=accent, fill=notebg, rounded corners=2pt, thick,
+    minimum height=9mm, minimum width=26mm, align=center, font=\small},
+  store/.style={draw=accent, fill=white, thick, cylinder, shape border rotate=90,
+    aspect=0.25, minimum height=12mm, minimum width=20mm, align=center, font=\small},
+  ext/.style={draw=cmt, dashed, rounded corners=2pt, minimum height=9mm,
+    minimum width=26mm, align=center, font=\small},
+  flow/.style={-{Stealth[length=2.2mm]}, thick, draw=black!70},
+  lbl/.style={font=\scriptsize, fill=white, inner sep=1pt},
+  group/.style={draw=codeframe, rounded corners=4pt, inner sep=3mm},
+}
+\newcommand{\reportpart}[2]{%
+  \fancyhead[L]{\small LMS \& Recommender Systems --- Technical Report}%
+  \fancyhead[R]{\small Part #1 of 9}%
+  \title{\color{accent}\bfseries LMS with Recommender Systems\\[0.3em]
+    \Large Technical Report --- Part #1: #2}%
+  \author{Project Technical Report}%
+}
+\reportpart{8}{Recommender Systems II}
+\date{Version 0.1 --- Step 10 (collaborative filtering, pedagogical rules, hybrids)}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\begin{abstract}
+\noindent Part~7 recommended courses from their text and the learner's own profile. This part adds the three families that were still empty in the laboratory. \emph{Collaborative filtering} learns from what other learners did: four methods, from item-based neighbours to matrix factorisation for implicit feedback. \emph{Pedagogical rules} turn course levels into a path. \emph{Hybrids} combine the families by weighting, switching and cascading. Collaborative methods need a community, and a development database has a handful of learners, so step~10 also adds a reproducible simulator of learners whose behaviour has structure a recommender can discover. The platform now offers twenty-one algorithms. Step~11 will complete this part with their evaluation.
+\end{abstract}
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+\newpage
+
+% ==================================================================
+\section{Scope of Step 10}
+% ==================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Module} & \textbf{Responsibility} \\
+\midrule
+\file{recommenders/base.py} & New \code{Community} in the context; interaction matrix; \code{completed} flag on history entries \\
+\file{recommenders/collaborative.py} & Preconditions (history, community), model cache keyed on what models depend on \\
+\file{item\_knn.py}, \file{user\_knn.py} & Neighbourhood methods \\
+\file{implicit\_als.py}, \file{association.py} & Matrix factorisation; association rules \\
+\file{progression.py} & Pedagogical rules, reused by the cascade \\
+\file{fusion.py}, \file{hybrid\_*.py} & Rank fusion and the three hybrids \\
+\file{app/simulation.py} & Simulated learners: pure generator, database writer, removal \\
+\file{services/recommendations.py} & Loads the community; lab previews gain a level \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The package of Part~7 is unchanged in its principles. Algorithms receive a context and return a ranking; the service validates, falls back with a French reason and fills. Every recommendation carries its own explanation. The laboratory needed no new screen: the new families appear in its list, each algorithm's form is drawn from its declared parameters, and the composed profile gains a declared level. Each result now says how large the community was and how the method ran: the branch a switching hybrid took, the components a weighted hybrid had to skip, the courses a cascade removed.
+
+% ==================================================================
+\section{Data for Collaborative Filtering}
+% ==================================================================
+
+\subsection{The community}
+
+A collaborative method compares the served learner with \emph{others}. The context therefore gains a \code{Community}: one row per other active account, as (course, weight) pairs with the weights of Part~7 (enrolled 1, finished 2, favourite $+0.5$). Rows carry no identity: an algorithm can say ``thirteen learners with a path like yours'', never who they are. The served learner's own row is excluded, so their past is not counted twice, once as a profile and once as a neighbour. Deactivated accounts leave the community at once. For a composed profile in the laboratory, which belongs to nobody, the whole community is used.
+
+From the rows, the context builds a sparse learners $\times$ courses matrix aligned with the catalogue; rows with no published course are dropped. The service loads the community in two queries (enrolments, favourites) and sorts it by account identifier before dropping the identifiers, so the same data always yields the same community.
+
+\subsection{Caching trained models}
+
+Item similarities and factorisation models depend only on the community and the catalogue, not on who is served. They are cached with an explicit key (method, parameters, community, catalogue identifiers). Python's \code{functools.lru\_cache}, used in Part~7 for TF-IDF, would have been wrong here: it hashes every argument, the served learner's context included, so every learner would have missed the cache. A unit test counts trainings: two different learners on the same community train the factorisation once.
+
+\subsection{Cold start}
+
+Collaborative filtering cannot serve a learner without history, nor anyone when the community is too small. Each method checks both, and raises one of two French reasons: ``Aucun cours suivi : le filtrage collaboratif part de votre historique.'' or ``Trop peu d'apprenants pour le filtrage collaboratif.'' The service falls back to popularity, as in Part~7; the hybrids of Section~\ref{sec:hybrids} do better.
+
+% ==================================================================
+\section{Simulated Learners}
+% ==================================================================
+
+\code{make simulate} creates 200 fictitious learners in about two seconds (697 enrolments with the default seed). Their behaviour follows a small generative model with structure that a recommender can discover:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Aspect} & \textbf{Model} \\
+\midrule
+Level & Beginner 50~\%, intermediate 35~\%, advanced 15~\% \\
+Interests & One or two favourite topics, drawn in proportion to the courses per topic \\
+Appeal of a course & Hidden quality (log-normal, one draw per course) $\times$ topic affinity (1 favourite, 0.08 other) $\times$ level fit (same 1, one above 0.5, two above 0.05, below 0.3) \\
+Enrolments & $1 + \text{Poisson}(2.5)$, drawn without replacement in proportion to appeal \\
+Paths & After a course of a topic at some level, that topic's next level becomes three times more appealing \\
+Dates & First enrolment uniform over the last 120 days; then exponential gaps (mean 10 days) \\
+Completion & Probability $0.55 \times$ level fit (bounded); 3 to 30 days after enrolment \\
+Favourites, feedback & 25~\% of finished courses bookmarked (8~\% otherwise); two ``Utile ?'' answers per finished course, likelier ``yes'' for better courses \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The generator is a pure function of the catalogue, a count, a seed and a date, so step~11 can use it without a database. Tests check that it is reproducible and that its learners are consistent: unique courses, dates in range, completion after enrolment, feedback only on finished courses. They also check that its structure is there: over 70~\% of enrolments fall in a learner's favourite topics, and learners of a beginner course take the next level more often than others do.
+
+Simulated accounts use the reserved \code{.invalid} domain and one random password that is hashed once and never revealed, so nobody can sign in with them. Hashing it once rather than 200 times saves a minute of Argon2 for nothing. Running the command again replaces the population; \code{make simulate-remove} deletes it, and the foreign keys of Parts~4 and~6 cascade to its activity. Both commands refuse to run in production.
+
+The simulator is no substitute for real learners. A method that does well on it has found the structure that was put in, and step~11 must report results on simulated data as such.
+
+% ==================================================================
+\section{Collaborative Filtering}
+% ==================================================================
+
+In what follows $r_{ui}$ is the weight of learner $u$'s relation to course $i$ (0 if none), and $r_i$ the column of course $i$.
+
+\subsection{Item-based neighbours}
+
+Two courses are similar when the same learners follow them (Linden et al., 2003). With $n_{ij}$ the number of learners related to both:
+\[ \text{sim}(i,j) = \cos(r_i, r_j) \cdot \frac{n_{ij}}{n_{ij} + s}, \qquad
+   \text{score}(u,i) = \sum_{h \in \text{history}(u)} w_h \, \text{sim}_k(i,h) \]
+The shrinkage factor (Koren, 2008) discounts similarities that rest on few learners in common. Two courses followed by the same single learner have a cosine of 1 yet say little; with $s = 5$ they keep a sixth of it. Each course keeps only its $k$ most similar neighbours. The reason names the past course that contributes most: ``Les apprenants qui ont suivi « Les bases de Python » ont aussi suivi ce cours''.
+
+The first implementation added $s$ to the denominator of the cosine, a form found in some libraries. A unit test built so that the shrinkage should widen the gap between a pair with three common learners and one with a single common learner showed the opposite. The additive form penalises pairs of rarely followed \emph{courses}, not pairs with few learners \emph{in common}. The multiplicative form above is Koren's, matches the stated intent, and passes the test.
+
+\subsection{User-based neighbours}
+
+The served learner's history vector is compared by cosine with every community row; the $k$ most similar learners vote for their courses, each vote weighted by its similarity (Resnick et al., 1994):
+\[ \text{score}(u,i) = \frac{\sum_{v \in N_k(u)} \text{sim}(u,v)\, r_{vi}}{\sum_{v \in N_k(u)} \text{sim}(u,v)} \]
+The reason counts the voters: ``Suivi par 13 apprenants au parcours proche du vôtre''. The method compares the learner with everyone, which is fine for hundreds of learners and costly for millions. It is also noisy when histories are short: in a unit test, the six nearest neighbours of a learner had followed exactly the same courses and had nothing new to suggest, and the method needed a wider neighbourhood.
+
+\subsection{Matrix factorisation for implicit feedback}
+
+Learners do not rate courses; they enrol, finish and bookmark. Such implicit feedback says what a learner did, not what they disliked, since a course not followed may simply be unknown. Hu, Koren and Volinsky (2008) separate a binary \emph{preference} $p_{ui} = [r_{ui} > 0]$ from a \emph{confidence} $c_{ui} = 1 + \alpha\, r_{ui}$, and find $f$-dimensional vectors $x_u$ and $y_i$ minimising, over all pairs:
+\[ \sum_{u,i} c_{ui}\,(p_{ui} - x_u^\top y_i)^2 + \lambda \Big(\sum_u \lVert x_u \rVert^2 + \sum_i \lVert y_i \rVert^2\Big) \]
+Alternating least squares fixes $Y$ and solves every $x_u$ exactly, then the reverse, ten times by default:
+\[ x_u = (Y^\top C_u Y + \lambda I)^{-1}\, Y^\top C_u\, p_u, \qquad
+   Y^\top C_u Y = Y^\top Y + Y^\top (C_u - I) Y \]
+The second identity is the paper's speed-up: $Y^\top Y$ is computed once per sweep, and only the learner's non-zero entries remain. Training is seeded and therefore deterministic. The served learner is then \emph{folded in}, their $x_u$ solved against the trained $Y$, so a composed profile in the laboratory works like a real learner.
+
+The paper also gives the explanation. Writing $W_u = (Y^\top C_u Y + \lambda I)^{-1}$, the score of course $i$ is a sum over the learner's past courses $j$:
+\[ \hat{p}_{ui} = \sum_{j:\, r_{uj} > 0} c_{uj}\; y_i^\top W_u\, y_j \]
+The largest term names the reason: ``En lien avec « Les bases de Python », d'après les parcours d'apprenants semblables''. The number of factors is capped at the number of courses minus one (13 on the demonstration catalogue). Training on 200 simulated learners took 39~ms the first time; later requests reuse the cached model.
+
+\subsection{Association rules}
+
+From market-basket analysis (Agrawal et al., 1993), for a past course $h$ and a candidate $i$ over $N$ learners:
+\[ \text{confidence}(h \to i) = \frac{n(h,i)}{n(h)}, \qquad
+   \text{lift}(h \to i) = \frac{\text{confidence}(h \to i)}{n(i)/N} \]
+A rule is kept when at least \code{min\_count} learners support it and its lift reaches \code{min\_lift}; a candidate scores the confidence of its best rule. Confidence alone favours what everyone follows; a lift above 1 means that $h$ makes $i$ \emph{more} likely than usual. The reasons are the most readable of all methods (``38~\% des apprenants de « Les bases de Python » ont aussi suivi ce cours''), at the price of ignoring weights and considering one past course at a time.
+
+% ==================================================================
+\section{Pedagogical Rules}
+% ==================================================================
+
+Rules are written by teachers, not learnt. The learner's level is the declared one; failing that, the highest level among finished courses; failing that, beginner. The laboratory shows which applies. Courses two levels above the learner are never proposed, and easier ones only if the \code{easier} parameter allows it. The remaining candidates earn points:
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}Xcl@{}}
+\toprule
+\textbf{Rule} & \textbf{Points} & \textbf{Reason} \\
+\midrule
+Next step: a finished course of the same topic, one level below & 3 & « Étape suivante après … » \\
+Same level as the learner & 2 & « À votre niveau (…) » \\
+One level above & 1 & « Un cran au-dessus de votre niveau » \\
+Easier (when allowed) & 0.5 & « Pour revoir les bases » \\
+Topic of a followed course & $+1$ & « Dans un thème que vous suivez : … » \\
+Topic or tag matching a declared interest & $+1$ & « Correspond à votre intérêt « … » » \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Candidates are ordered by points, then popularity. The reason is the rule with the most points; on a tie the more personal one is shown (next step, interest, topic, level). The tie order was added after the first run on simulated data, where a course matching the learner's declared interest read ``Un cran au-dessus de votre niveau'' only because that rule came first in the list. The rules know only levels and topics: they cannot express that one course requires another, which a prerequisite model in the studio would allow.
+
+% ==================================================================
+\section{Hybrids}\label{sec:hybrids}
+% ==================================================================
+
+Burke (2002) classifies hybrid recommenders; three of his designs are implemented.
+
+\paragraph{Weighted.} Four components rank every candidate: TF-IDF on the profile, item-based neighbours, the pedagogical rules and popularity. Their scores have unrelated scales (cosines, sums of similarities, points, counts of learners), so they are merged by weighted Reciprocal Rank Fusion (Cormack et al., 2009) rather than by adding scores:
+\[ \text{score}(i) = \sum_{m} \frac{w_m}{60 + \text{rank}_m(i)} \]
+Normalising each component's scores to $[0,1]$ is offered as an alternative. A component that cannot run is left out and listed in the result: a newcomer gets content, rules and popularity, and the laboratory says ``Composante ignorée --- Collaboratif : Aucun cours suivi\ldots''. Each recommendation keeps the reason of the component that contributed most to it.
+
+\paragraph{Switching.} With fewer past courses than a threshold (2 by default), TF-IDF; otherwise item-based neighbours, and TF-IDF again if they cannot rank. This is the textbook answer to the cold start, and the laboratory shows the branch taken.
+
+\paragraph{Cascade.} The weighted hybrid without its rule component proposes the best 30 courses; the rules then remove those they refuse and re-order the rest by $(1-\beta)\, s_1 + \beta\, s_{\text{rules}}$, both rescaled to $[0,1]$. A later stage refines and never adds: no course reaches the learner unless an earlier stage proposed it. On the demonstration data, for a beginner who had finished ``Les bases de Python'', the rules removed 2 of 13 proposed courses. Rank fusion compresses stage-1 scores into a narrow band (from 0.94 to 1 for the six courses shown), so even $\beta = 0.3$ lets the rules decide most of the order. Choosing $\beta$ is a question for the evaluation.
+
+% ==================================================================
+\section{Behaviour on the Simulated Community}
+% ==================================================================
+
+With the 200 simulated learners, the laboratory was run in Chrome on a composed learner who had finished ``Les bases de Python'' (first three results, as shown):
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Method} & \textbf{Observation} \\
+\midrule
+k-NN, courses & Security, Linux, descriptive statistics, each ``Les apprenants qui ont suivi « Les bases de Python »\ldots'' (2~ms) \\
+k-NN, learners & Security, visualisation, Linux; 13, 14 and 9 neighbours (30 consulted) \\
+ALS & Descriptive statistics first; React, visualisation (39~ms with training, 13 factors) \\
+Association & Security 38~\%, visualisation 36~\%, recommender systems 36~\% \\
+Rules (beginner) & Beginner courses at 2 points; no ``next step'', as the catalogue has no intermediate course in that topic \\
+Weighted hybrid, newcomer & Networking first through content; collaborative skipped and listed \\
+Switching hybrid & Content with one past course; collaborative with two \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The neighbourhood methods agree with one another, as they should on a community generated with topic preferences. ALS ranks differently, and only the evaluation can say whether its choices are better or merely different. A new learner who declared ``programmation'' as interest and enrolled in ``Les bases de Python'' was then served by the cascade hybrid, chosen for the platform from the laboratory. Their list mixed collaborative reasons with ``Proche de « Les bases de Python », que vous suivez'', and the impression was logged as coming from \code{hybrid\_cascade}.
+
+% ==================================================================
+\section{The Twenty-One Algorithms}
+% ==================================================================
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.46\linewidth}X@{}}
+\toprule
+\textbf{Family} & \textbf{Ids} & \textbf{Needs} \\
+\midrule
+Baselines (6) & \code{popular}, \code{random}, \code{newest}, \code{trending}, \code{best\_rated}, \code{jaccard} & Nothing, or interests for Jaccard \\
+Content (7) & \code{tfidf}, \code{tfidf\_mmr}, \code{bm25}, \code{lsa}, \code{embeddings}, \code{embeddings\_mmr}, \code{hybrid\_content\_mmr} & Interests or history; the model for embeddings \\
+Collaborative (4) & \code{item\_knn}, \code{user\_knn}, \code{implicit\_als}, \code{association} & History and community \\
+Rules (1) & \code{progression} & Level (declared or inferred) \\
+Hybrids (3) & \code{hybrid\_weighted}, \code{hybrid\_switching}, \code{hybrid\_cascade} & Whatever their components can use \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ==================================================================
+\section{Verification of Step 10}
+% ==================================================================
+
+The backend has 243 tests, 28 of them new. Fourteen unit tests on a hand-made community of 22 learners check the collaborative methods. Each method stops without a history or a community. Similarities match the arithmetic ($10/\sqrt{19 \cdot 10}$ for the most co-followed pair), and shrinkage widens the gap it should. Neighbourhoods behave, the factorisation is reused across learners, and the confidence reported by association rules is right (10 of 19 learners, ``53~\%''). Further tests cover the next step and the exclusion of courses that are too hard, the inference of a level from finished courses, the components a weighted hybrid skips, the exact rank-fusion value of a first place ($1/61$), both branches of the switching hybrid, and the removals of the cascade. Four tests cover the simulator: reproducibility and consistency, the presence of its structure, creation, replacement and removal with cascades, and the refusal in production. Two API tests check that collaborative recommendations come from other learners, stop when deactivated accounts leave the community too small, and that a laboratory preview uses the whole community and a declared level. The frontend has 105 tests, including the French description of how a method ran and the level sent with a composed profile.
+
+Three unit tests first failed because their expectations were wrong: an interest point does not outrank a level rule, ten common learners do outweigh three, and the reason of the strongest rule is shown. Each was checked by hand before the test was corrected. One failure exposed the shrinkage formula described above, and the first run in the browser exposed the tie order of the rules.
+
+% ==================================================================
+\section{Towards the Evaluation}
+% ==================================================================
+
+Step~11 completes this part. It will hold out the last enrolments of each learner, real or simulated, and measure each algorithm's ability to recover them: precision, recall and nDCG at $K$, coverage of the catalogue, novelty and diversity. It will run the online counterpart from the impressions and clicks logged since step~9, compare the algorithms with the random and popularity baselines, and tune the parameters left open here, such as the hybrid weights, $\beta$ and the factorisation's $f$, $\lambda$ and $\alpha$.
+
+\end{document}

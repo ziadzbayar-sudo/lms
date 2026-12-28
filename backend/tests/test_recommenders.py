@@ -101,7 +101,7 @@ def ids(result: Any, ctx: Context) -> list[str]:
 
 def test_registry_is_complete() -> None:
     families = {family.id for family in FAMILIES}
-    assert len(REGISTRY) == len(SPECS) == 13
+    assert len(REGISTRY) == len(SPECS) == 21
     original = {
         "popular",
         "jaccard",

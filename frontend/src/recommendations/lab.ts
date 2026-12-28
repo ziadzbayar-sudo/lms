@@ -66,7 +66,59 @@ export const DETAIL_LABELS: Record<string, string> = {
   semantic: "Score sémantique (embeddings)",
   recent_enrolments: "Inscriptions récentes",
   answers: "Nombre d’avis",
+  similarity: "Similarité au cours suivi le plus proche",
+  neighbours: "Voisins l’ayant suivi",
+  contribution: "Contribution du cours suivi le plus proche",
+  confidence: "Confiance de la règle",
+  lift: "Lift de la règle",
+  support_count: "Apprenants ayant suivi les deux",
+  content: "Part du contenu",
+  collaborative: "Part du collaboratif",
+  rules: "Part des règles",
+  popular: "Part de la popularité",
+  stage_one: "Score de l’étape 1 (normalisé)",
 };
+
+/**
+ * What an algorithm reports about its run, as French sentences
+ * (branch taken, components skipped, level used…).
+ */
+export function describeMetadata(metadata: Record<string, unknown>): string[] {
+  const lines: string[] = [];
+  const text = (key: string) => (typeof metadata[key] === "string" ? metadata[key] : null);
+  const number = (key: string) => (typeof metadata[key] === "number" ? metadata[key] : null);
+  const branch = text("branch");
+  if (branch)
+    lines.push(`Branche choisie : ${branch}${text("why") ? ` (${text("why") ?? ""})` : ""}.`);
+  const level = text("learner_level");
+  if (level) {
+    const source = {
+      declared: "déclaré",
+      inferred: "déduit des cours terminés",
+      default: "par défaut",
+    }[text("level_source") ?? "default"];
+    lines.push(`Niveau de l’apprenant : ${level} (${source ?? "par défaut"}).`);
+  }
+  const removed = number("removed_by_rules");
+  if (removed !== null) {
+    lines.push(
+      `Les règles ont écarté ${String(removed)} cours sur ${String(number("proposed") ?? 0)} proposés.`,
+    );
+  }
+  if (number("components") !== null)
+    lines.push(`${String(number("components"))} dimensions latentes.`);
+  if (number("factors") !== null) lines.push(`${String(number("factors"))} facteurs latents.`);
+  if (number("neighbours_used") !== null)
+    lines.push(`${String(number("neighbours_used"))} voisins consultés.`);
+  if (text("model")) lines.push(`Modèle : ${text("model") ?? ""}.`);
+  const skipped = metadata.skipped;
+  if (skipped && typeof skipped === "object") {
+    for (const [label, why] of Object.entries(skipped as Record<string, string>)) {
+      lines.push(`Composante ignorée — ${label} : ${why}`);
+    }
+  }
+  return lines;
+}
 
 /** 0.123456 -> "0,123"; integers stay integers. */
 export function formatScore(value: number): string {

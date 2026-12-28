@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
-import type { AlgorithmInfo, LabCatalogue, ParameterSpec, PreviewResult } from "@/api/types";
+import type {
+  AlgorithmInfo,
+  LabCatalogue,
+  LearnerLevel,
+  ParameterSpec,
+  PreviewResult,
+} from "@/api/types";
 import { ModelPanel } from "@/components/lab/ModelPanel";
 import { NumberInput, ParameterFields } from "@/components/lab/ParameterFields";
 import { PreviewTable } from "@/components/lab/PreviewTable";
@@ -66,6 +72,7 @@ function Lab({ data }: { data: LabCatalogue }) {
   const names = new Map(data.algorithms.map((a) => [a.id, a.name]));
   const [interests, setInterests] = useState("");
   const [history, setHistory] = useState<ComposedHistory>([]);
+  const [level, setLevel] = useState<LearnerLevel | null>(null);
 
   if (!selected) return <p>Aucun algorithme.</p>;
 
@@ -126,6 +133,8 @@ function Lab({ data }: { data: LabCatalogue }) {
           onInterests={setInterests}
           history={history}
           onHistory={setHistory}
+          level={level}
+          onLevel={setLevel}
         />
       </div>
     </>
@@ -165,6 +174,8 @@ function AlgorithmPanel({
   onInterests,
   history,
   onHistory,
+  level,
+  onLevel,
 }: {
   algorithm: AlgorithmInfo;
   data: LabCatalogue;
@@ -173,6 +184,8 @@ function AlgorithmPanel({
   onInterests: (text: string) => void;
   history: ComposedHistory;
   onHistory: (history: ComposedHistory) => void;
+  level: LearnerLevel | null;
+  onLevel: (level: LearnerLevel | null) => void;
 }) {
   const isPlatform = algorithm.id === data.settings.algorithm;
   const [values, setValues] = useState<Parameters>(() =>
@@ -244,7 +257,14 @@ function AlgorithmPanel({
           onSubmit={(event) => {
             event.preventDefault();
             preview.mutate(
-              { interests: parseInterests(interests), history, parameters: values, limit, fill },
+              {
+                interests: parseInterests(interests),
+                level,
+                history,
+                parameters: values,
+                limit,
+                fill,
+              },
               {
                 onSuccess: (next) => {
                   setResult(next);
@@ -259,6 +279,8 @@ function AlgorithmPanel({
             onInterests={onInterests}
             history={history}
             onHistory={onHistory}
+            level={level}
+            onLevel={onLevel}
           />
           <fieldset className={styles.fieldset}>
             <legend>Paramètres</legend>

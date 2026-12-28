@@ -30,6 +30,7 @@ from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import simulation
 from app.core.config import Settings, get_settings
 from app.core.database import Database
 from app.core.errors import AppError
@@ -187,6 +188,22 @@ async def _run_purge(settings: Settings) -> int:
         await database.dispose()
 
 
+async def _run_simulation(settings: Settings, *, count: int, seed: int, remove: bool) -> str:
+    database = Database(settings)
+    try:
+        async with database.session_factory() as db:
+            if remove:
+                removed = await simulation.remove(db)
+                return f"Simulated learners removed: {removed}"
+            learners, enrolments = await simulation.create(db, count, seed)
+            return (
+                f"Simulated learners: {learners} (seed {seed}), enrolments: {enrolments}. "
+                f"Addresses end with @{simulation.DOMAIN}; nobody can sign in with them."
+            )
+    finally:
+        await database.dispose()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -196,9 +213,27 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("seed-demo", help="create the French demonstration catalogue")
     commands.add_parser("cleanup-media", help="remove expired uploads and orphan objects")
     commands.add_parser("purge-events", help="delete events older than EVENT_RETENTION_DAYS")
+    simulate = commands.add_parser(
+        "simulate-learners", help="create (or remove) fictitious learners, for development"
+    )
+    simulate.add_argument("--count", type=int, default=200)
+    simulate.add_argument("--seed", type=int, default=7)
+    simulate.add_argument("--remove", action="store_true", help="delete simulated learners")
     args = parser.parse_args(argv)
 
     settings = get_settings()
+    if args.command == "simulate-learners":
+        if settings.is_production:
+            print("Refused: simulated learners are for development only.")
+            return 1
+        if not 1 <= args.count <= 5000:
+            parser.error("--count must be between 1 and 5000")
+        print(
+            asyncio.run(
+                _run_simulation(settings, count=args.count, seed=args.seed, remove=args.remove)
+            )
+        )
+        return 0
     if args.command == "purge-events":
         removed = asyncio.run(_run_purge(settings))
         print(f"Events older than {settings.event_retention_days} days deleted: {removed}")

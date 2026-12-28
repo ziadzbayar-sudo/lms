@@ -3,7 +3,7 @@
 
 .DEFAULT_GOAL := help
 .PHONY: help doctor up down ps logs storage-setup storage-check reset-data \
-        install install-semantic api migrate migration admin seed media-cleanup events-purge db-shell test lint format check \
+        install install-semantic simulate simulate-remove api migrate migration admin seed media-cleanup events-purge db-shell test lint format check \
         web-install web web-build web-test web-lint web-format check-all
 
 BACKEND := cd backend &&
@@ -46,6 +46,12 @@ db-shell: ## Open psql on the development database
 install: ## Install/update Python dependencies (uv workspace)
 	@# --inexact keeps the optional semantic packages (make install-semantic).
 	uv sync --inexact
+
+simulate: ## Dev only: create 200 fictitious learners (COUNT=, SEED= to change)
+	cd backend && uv run python -m app.cli simulate-learners --count $(or $(COUNT),200) --seed $(or $(SEED),7)
+
+simulate-remove: ## Delete the fictitious learners and all their activity
+	cd backend && uv run python -m app.cli simulate-learners --remove
 
 install-semantic: ## Optional: PyTorch (CPU) + Sentence Transformers for the embedding recommenders
 	@# PyTorch from its CPU-only index: ~200 MB instead of several GB of CUDA libraries.

@@ -170,6 +170,7 @@ const RESULT: PreviewResult = {
   elapsed_ms: 1.25,
   metadata: {},
   catalogue_size: 14,
+  community_size: 200,
   candidate_count: 13,
   entries: [
     {
@@ -261,13 +262,45 @@ describe("algorithm lab", () => {
     expect(within(results).getByText("0,412")).toBeVisible();
     expect(within(results).getByText("Score MMR au moment du choix")).toBeVisible();
     expect(within(results).getByText("complément")).toBeVisible();
-    expect(within(results).getByText(/2 cours sur 13 candidats \(14/)).toBeVisible();
+    expect(within(results).getByRole("status")).toHaveTextContent(
+      "2 cours sur 13 candidats (14 publiés) · communauté de 200 apprenants",
+    );
     expect(calls.find((call) => call.path.endsWith("/preview"))?.body).toEqual({
       interests: ["pandas", "réseaux"],
+      level: null,
       history: [{ course_id: "c-data", relation: "completed" }],
       parameters: { lambda: 0.5, candidate_pool: 30 },
       limit: 6,
       fill: true,
+    });
+  });
+
+  it("sends the declared level and explains how a hybrid ran", async () => {
+    const { calls } = labApi({
+      "POST /api/recommenders/tfidf/preview": {
+        body: {
+          ...RESULT,
+          algorithm: "tfidf",
+          effective_algorithm: "tfidf",
+          metadata: {
+            learner_level: "avancé",
+            level_source: "declared",
+            skipped: {
+              Collaboratif:
+                "Aucun cours suivi : le filtrage collaboratif part de votre historique.",
+            },
+          },
+        },
+      },
+    });
+    renderApp("/admin/algorithmes?algorithme=tfidf");
+    await userEvent.selectOptions(await screen.findByLabelText("Niveau déclaré"), "advanced");
+    await userEvent.click(screen.getByRole("button", { name: "Lancer" }));
+    const notes = await screen.findByRole("list", { name: "Déroulement" });
+    expect(within(notes).getByText("Niveau de l’apprenant : avancé (déclaré).")).toBeVisible();
+    expect(within(notes).getByText(/Composante ignorée — Collaboratif/)).toBeVisible();
+    expect(calls.find((call) => call.path.endsWith("/preview"))?.body).toMatchObject({
+      level: "advanced",
     });
   });
 

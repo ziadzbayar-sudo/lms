@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.models.user import LearnerLevel
 from app.schemas.course import CourseSummary
 from app.schemas.user import Interests
 
@@ -133,6 +134,8 @@ class PreviewRequest(BaseModel):
     """
 
     interests: Interests = Field(default_factory=list)
+    #: Declared level, used by the pedagogical rules (None: inferred).
+    level: LearnerLevel | None = None
     history: list[PreviewHistory] = Field(default_factory=list, max_length=20)
     parameters: dict[str, Any] = Field(default_factory=dict)
     limit: int = Field(default=6, ge=1, le=20)
@@ -159,5 +162,7 @@ class PreviewResult(BaseModel):
     elapsed_ms: float
     metadata: dict[str, Any]
     catalogue_size: int
+    #: Other learners with at least one course in the catalogue.
+    community_size: int
     candidate_count: int
     entries: list[PreviewEntry]

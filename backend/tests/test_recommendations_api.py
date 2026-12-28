@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import EventType, LearningEvent
-from app.models.user import UserRole
+from app.models.user import User, UserRole
 from app.recommenders import semantic
 from tests.conftest import ClientFactory
 from tests.helpers import build_course, make_instructor, register, set_role
@@ -177,7 +177,7 @@ async def test_lab_is_for_administrators(platform: dict[str, Any]) -> None:
     assert (await platform["learner"].get("/api/recommenders")).status_code == 403
     assert (await platform["author"].get("/api/recommenders")).status_code == 403
     body = (await platform["admin"].get("/api/recommenders")).json()
-    assert len(body["algorithms"]) == 13
+    assert len(body["algorithms"]) == 21
     assert [f["id"] for f in body["families"]][:2] == ["baselines", "content"]
     assert body["settings"] == {"algorithm": "tfidf", "parameters": {}, "updated_at": None}
     assert body["model"]["state"] in {"not_installed", "not_prepared"}
@@ -268,3 +268,53 @@ async def test_semantic_model_lifecycle(platform: dict[str, Any]) -> None:
         assert saved.status_code == 200
     finally:
         semantic.use_encoder(None)
+
+
+# --- Step 10: community, rules, simulated learners -----------------------------------------
+
+
+async def test_collaborative_learns_from_other_learners(
+    platform: dict[str, Any], db_session: AsyncSession
+) -> None:
+    learner, other, admin = platform["learner"], platform["other"], platform["admin"]
+    courses = platform["courses"]
+    for key in ("python", "network"):
+        await other.put(f"/api/courses/{courses[key]['id']}/enrollment")
+    await admin.put(f"/api/courses/{courses['python']['id']}/enrollment")
+    await admin.put(f"/api/courses/{courses['network']['id']}/enrollment")
+    await learner.put(f"/api/courses/{courses['python']['id']}/enrollment")
+
+    response = await admin.put("/api/recommenders/settings", json={"algorithm": "item_knn"})
+    assert response.status_code == 200
+    body = (await learner.get("/api/recommendations?limit=1")).json()
+    assert body["effective_algorithm"] == "item_knn"
+    assert body["items"][0]["course"]["title"] == "Réseaux informatiques"
+    assert body["items"][0]["reason"] == (
+        "Les apprenants qui ont suivi « Les bases de Python » ont aussi suivi ce cours"
+    )
+
+    # Deactivated accounts leave the community; one learner is not enough.
+    for email in ("tom@example.com", "admin@example.com"):
+        user = (await db_session.scalars(select(User).where(User.email == email))).one()
+        user.is_active = email == "admin@example.com"
+    await db_session.commit()
+    body = (await learner.get("/api/recommendations?limit=1")).json()
+    assert body["fallback"] == "Trop peu d’apprenants pour le filtrage collaboratif."
+
+
+async def test_lab_preview_uses_the_whole_community_and_a_level(platform: dict[str, Any]) -> None:
+    admin, courses = platform["admin"], platform["courses"]
+    await platform["learner"].put(f"/api/courses/{courses['python']['id']}/enrollment")
+    await platform["other"].put(f"/api/courses/{courses['linux']['id']}/enrollment")
+    body = (
+        await admin.post(
+            "/api/recommenders/progression/preview",
+            json={"level": "beginner", "interests": ["linux"], "limit": 4, "fill": False},
+        )
+    ).json()
+    assert body["community_size"] == 2
+    assert body["metadata"] == {"learner_level": "débutant", "level_source": "declared"}
+    # Every course is at the learner's level (2 points); the interest adds one.
+    assert body["entries"][0]["title"] == "Administration Linux"
+    assert body["entries"][0]["score"] == 3
+    assert body["entries"][0]["reason"] == "À votre niveau (débutant)"

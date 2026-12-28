@@ -51,10 +51,20 @@ course ownership. To try the studio, promote an account in
 *Administration → Gérer les utilisateurs*.
 
 Recommendations: learners see *Recommandé pour vous* on their home page and
-*Cours similaires* on each course page. Administrators study the 13
-algorithms in **Administration → Algorithmes de recommandation**: read how
+*Cours similaires* on each course page. Administrators study the 21
+algorithms (baselines, content-based, collaborative, pedagogical rules,
+hybrids) in **Administration → Algorithmes de recommandation**: read how
 each works and its source code, run it on a made-up learner, and choose the
 one learners get. `make seed` loads 14 published demo courses.
+
+Collaborative filtering learns from other learners. For a development
+database, create a reproducible population of fictitious learners (dev only,
+refused in production; nobody can sign in with them):
+
+```sh
+make simulate            # 200 learners; COUNT=500 SEED=3 make simulate to vary
+make simulate-remove     # delete them and all their activity
+```
 
 The three sentence-embedding algorithms need an optional install (PyTorch
 CPU + Sentence Transformers, about 200 MB, then a 470 MB model downloaded
@@ -93,6 +103,6 @@ credentials to `MINIO_ROOT_*` and creates the backend's own key.
 | 7 | Tracking and analytics (instrumented player, resume, favourites, feedback) | done |
 | 8 | Studio and administration (authoring, quizzes, accounts, dashboards) | done |
 | 9 | Recommender systems I (baselines, content-based) | done |
-| 10 | Recommender systems II (collaborative, rules, hybrids) | |
+| 10 | Recommender systems II (collaborative, rules, hybrids) | done |
 | 11 | Offline evaluation | |
 | 12 | Hardening, deployment, final report | |

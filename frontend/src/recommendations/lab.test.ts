@@ -5,6 +5,7 @@ import type { AlgorithmInfo } from "@/api/types";
 import {
   changedParameters,
   defaultParameters,
+  describeMetadata,
   formatScore,
   parseInterests,
   withSaved,
@@ -71,5 +72,28 @@ describe("formatScore", () => {
   it("uses French decimals", () => {
     expect(formatScore(0.123456)).toBe("0,123");
     expect(formatScore(12)).toBe("12");
+  });
+});
+
+describe("describeMetadata", () => {
+  it("turns what an algorithm reports into French sentences", () => {
+    expect(
+      describeMetadata({
+        branch: "contenu",
+        why: "historique de moins de 2 cours",
+        learner_level: "débutant",
+        level_source: "inferred",
+        proposed: 30,
+        removed_by_rules: 4,
+        skipped: { Collaboratif: "Aucun cours suivi." },
+        community: 199,
+      }),
+    ).toEqual([
+      "Branche choisie : contenu (historique de moins de 2 cours).",
+      "Niveau de l’apprenant : débutant (déduit des cours terminés).",
+      "Les règles ont écarté 4 cours sur 30 proposés.",
+      "Composante ignorée — Collaboratif : Aucun cours suivi.",
+    ]);
+    expect(describeMetadata({})).toEqual([]);
   });
 });

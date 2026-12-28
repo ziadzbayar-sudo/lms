@@ -2,7 +2,7 @@ import { Link } from "react-router";
 
 import type { PreviewResult } from "@/api/types";
 import { Alert } from "@/components/ui/Alert";
-import { DETAIL_LABELS, formatScore } from "@/recommendations/lab";
+import { DETAIL_LABELS, describeMetadata, formatScore } from "@/recommendations/lab";
 
 import styles from "./Lab.module.css";
 
@@ -15,6 +15,7 @@ export function PreviewTable({
   names: Map<string, string>;
 }) {
   const replaced = result.effective_algorithm !== result.algorithm;
+  const notes = describeMetadata(result.metadata);
   return (
     <section aria-labelledby="lab-results" className={styles.results}>
       <h3 id="lab-results">Résultat</h3>
@@ -27,12 +28,18 @@ export function PreviewTable({
         </Alert>
       )}
       <p className={styles.muted} role="status">
-        {result.entries.length} cours sur {result.candidate_count} candidats (
-        {result.catalogue_size} publiés) · calculé en {formatScore(result.elapsed_ms)} ms
-        {typeof result.metadata.components === "number" &&
-          ` · ${String(result.metadata.components)} dimensions latentes`}
-        {typeof result.metadata.model === "string" && ` · modèle ${result.metadata.model}`}
+        {`${String(result.entries.length)} cours sur ${String(result.candidate_count)} candidats `}
+        {`(${String(result.catalogue_size)} publiés) · communauté de `}
+        {`${String(result.community_size)} apprenants · calculé en `}
+        {`${formatScore(result.elapsed_ms)} ms`}
       </p>
+      {notes.length > 0 && (
+        <ul className={styles.notes} aria-label="Déroulement">
+          {notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
       {result.entries.length === 0 ? (
         <p>Aucun cours à recommander pour ce profil.</p>
       ) : (

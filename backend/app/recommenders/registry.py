@@ -14,20 +14,28 @@ from pathlib import Path
 from typing import Literal
 
 from . import parameters as p
+from .association import AssociationRules
 from .base import Algorithm
 from .best_rated import BestRated
 from .bm25 import BM25
 from .embeddings import Embeddings
 from .embeddings_mmr import EmbeddingsMMR
+from .hybrid_cascade import HybridCascade
 from .hybrid_content_mmr import HybridContentMMR
+from .hybrid_switching import HybridSwitching
+from .hybrid_weighted import HybridWeighted
+from .implicit_als import ImplicitALS
+from .item_knn import ItemKNN
 from .jaccard import Jaccard
 from .lsa import LSA
 from .newest import Newest
 from .popular import Popular
+from .progression import Progression
 from .random_baseline import RandomBaseline
 from .tfidf import Tfidf
 from .tfidf_mmr import TfidfMMR
 from .trending import Trending
+from .user_knn import UserKNN
 
 FamilyId = Literal["baselines", "content", "collaborative", "rules", "hybrid"]
 
@@ -54,14 +62,21 @@ FAMILIES: tuple[Family, ...] = (
     Family(
         "collaborative",
         "Filtrage collaboratif",
-        "Apprendre des choix des autres apprenants. Étape 10.",
+        "Apprendre des choix des autres apprenants : ceux qui ont suivi les mêmes cours que "
+        "vous ont suivi ensuite… Il faut un historique et une communauté.",
     ),
     Family(
         "rules",
         "Règles pédagogiques",
-        "Filtrer et ordonner selon le niveau, les prérequis, la progression. Étape 10.",
+        "Des règles écrites par des enseignants : le bon niveau, l’étape suivante, la "
+        "continuité d’un thème.",
     ),
-    Family("hybrid", "Hybrides", "Combiner plusieurs familles. Étape 10."),
+    Family(
+        "hybrid",
+        "Hybrides",
+        "Combiner les familles pour cumuler leurs forces : contenu pour les nouveaux venus, "
+        "collaboratif ensuite, règles pour garder un parcours cohérent.",
+    ),
 )
 
 _ROOT = Path(__file__).resolve().parent
@@ -93,6 +108,14 @@ class Spec:
 
 _VECTOR_SOURCES = ("vectors.py", "base.py")
 _MMR = {"lambda": p.MMR_LAMBDA, "candidate_pool": p.MMR_POOL}
+_EASIER = p.choice(
+    "Cours plus faciles",
+    "Proposer ou non des cours d’un niveau inférieur à celui de l’apprenant.",
+    "exclude",
+    {"exclude": "Ne pas proposer", "allow": "Proposer pour réviser"},
+)
+_COLLABORATIVE_SOURCES = ("collaborative.py", "base.py")
+_FUSION_WEIGHT = "Poids dans la fusion (0 : composante ignorée)."
 
 SPECS: tuple[Spec, ...] = (
     # --- Baselines ---------------------------------------------------------------
@@ -406,6 +429,253 @@ SPECS: tuple[Spec, ...] = (
         sources=("hybrid_content_mmr.py", "tfidf.py", "embeddings.py", "mmr.py", "vectors.py"),
         semantic=True,
         original=True,
+    ),
+    # --- Collaborative filtering ------------------------------------------------------
+    Spec(
+        "item_knn",
+        "k-NN sur les cours",
+        "collaborative",
+        "« Les apprenants qui ont suivi ce cours ont aussi suivi… » : deux cours sont proches "
+        "quand les mêmes apprenants les suivent.",
+        (
+            "Former la matrice apprenants × cours de la communauté (anonyme).",
+            "Calculer la similarité cosinus entre colonnes, atténuée quand peu d’apprenants "
+            "ont suivi les deux cours.",
+            "Garder les k cours les plus proches de chaque cours.",
+            "Additionner les similarités aux cours de l’historique, pondérées.",
+        ),
+        "sim(i, j) = cos(r_i, r_j) · n_ij / (n_ij + s) ; score(u, i) = Σ_h w_h · sim_k(i, h)",
+        (
+            "Démarrage à froid : il faut un historique, et des apprenants qui l’ont partagé.",
+            "Favorise les cours déjà suivis par beaucoup ; un cours nouveau n’a pas de voisins.",
+        ),
+        ItemKNN(),
+        {
+            "neighbours": p.integer(
+                "Voisins k", "Nombre de cours similaires gardés pour chaque cours.", 20, 1, 200
+            ),
+            "shrinkage": p.number(
+                "Régularisation s",
+                "Atténue les similarités qui reposent sur peu d’apprenants en commun.",
+                5.0,
+                0.0,
+                100.0,
+            ),
+        },
+        sources=("item_knn.py", *_COLLABORATIVE_SOURCES),
+    ),
+    Spec(
+        "user_knn",
+        "k-NN sur les apprenants",
+        "collaborative",
+        "Les apprenants au parcours le plus proche du vôtre votent pour les cours qu’ils ont "
+        "suivis.",
+        (
+            "Comparer l’historique de l’apprenant à celui de chaque membre de la communauté "
+            "(cosinus).",
+            "Garder les k plus proches.",
+            "Chaque voisin vote pour ses cours, avec un poids égal à sa similarité.",
+        ),
+        "score(u, i) = Σ_{v ∈ N_k(u)} sim(u, v) · r_vi / Σ sim(u, v)",
+        (
+            "Coûteux sur une grande communauté : chaque apprenant est comparé à tous.",
+            "Bruyant quand les historiques sont courts.",
+        ),
+        UserKNN(),
+        {
+            "neighbours": p.integer(
+                "Voisins k", "Nombre d’apprenants proches consultés.", 30, 1, 500
+            )
+        },
+        sources=("user_knn.py", *_COLLABORATIVE_SOURCES),
+    ),
+    Spec(
+        "implicit_als",
+        "Factorisation implicite (ALS)",
+        "collaborative",
+        "Des facteurs latents appris des inscriptions, achèvements et favoris (Hu, Koren et "
+        "Volinsky, 2008), avec une explication par cours de l’historique.",
+        (
+            "Préférence p = 1 si l’apprenant a un lien avec le cours ; confiance "
+            "c = 1 + α · poids.",
+            "Apprendre des vecteurs apprenants et cours par moindres carrés alternés.",
+            "Calculer le vecteur de l’apprenant servi à partir des vecteurs des cours.",
+            "Décomposer chaque score en contributions des cours suivis : la plus forte explique.",
+        ),
+        "min Σ c_ui (p_ui − x_uᵀ y_i)² + λ (Σ ‖x_u‖² + Σ ‖y_i‖²)",
+        (
+            "Facteurs sans signification lisible ; réglages (f, λ, α) à évaluer.",
+            "Démarrage à froid comme tout filtrage collaboratif.",
+        ),
+        ImplicitALS(),
+        {
+            "factors": p.integer("Facteurs f", "Dimension des vecteurs latents.", 16, 2, 64),
+            "regularisation": p.number(
+                "Régularisation λ",
+                "Pénalise les grands vecteurs (surapprentissage).",
+                0.1,
+                0.001,
+                10.0,
+            ),
+            "alpha": p.number(
+                "Confiance α",
+                "Combien un lien fort (cours terminé) compte plus qu’une absence de lien.",
+                10.0,
+                1.0,
+                100.0,
+            ),
+            "iterations": p.integer(
+                "Itérations", "Nombre d’alternances des moindres carrés.", 10, 1, 50
+            ),
+        },
+        sources=("implicit_als.py", *_COLLABORATIVE_SOURCES),
+    ),
+    Spec(
+        "association",
+        "Règles d’association",
+        "collaborative",
+        "« 62 % des apprenants de ce cours ont aussi suivi… » : les cours souvent suivis ensemble.",
+        (
+            "Compter, pour chaque cours suivi h et chaque candidat i, les apprenants qui ont "
+            "suivi les deux.",
+            "Garder les règles h → i assez fréquentes et de lift suffisant.",
+            "Noter chaque candidat par la confiance de sa meilleure règle.",
+        ),
+        "confiance(h → i) = n(h, i) / n(h) ; lift = confiance / (n(i) / N)",
+        (
+            "Ignore les poids et ne regarde qu’un cours suivi à la fois.",
+            "Peu de règles fiables tant que la communauté est petite.",
+        ),
+        AssociationRules(),
+        {
+            "min_count": p.integer(
+                "Support minimal",
+                "Nombre minimal d’apprenants ayant suivi les deux cours.",
+                3,
+                1,
+                100,
+            ),
+            "min_lift": p.number(
+                "Lift minimal",
+                "1 : la règle doit faire au moins aussi bien que le hasard.",
+                1.0,
+                0.0,
+                10.0,
+            ),
+        },
+        sources=("association.py", *_COLLABORATIVE_SOURCES),
+    ),
+    # --- Pedagogical rules ----------------------------------------------------------------
+    Spec(
+        "progression",
+        "Progression pédagogique",
+        "rules",
+        "Le bon niveau, l’étape suivante dans un thème, la continuité d’un parcours : des "
+        "règles écrites, pas apprises.",
+        (
+            "Déterminer le niveau : déclaré, sinon le plus haut des cours terminés, sinon "
+            "débutant.",
+            "Écarter les cours de deux niveaux au-dessus (et, au choix, ceux en dessous).",
+            "Attribuer des points : étape suivante 3, même niveau 2, un cran au-dessus 1, thème "
+            "suivi +1, intérêt +1.",
+            "Trier par points, puis par popularité.",
+        ),
+        "score(i) = Σ points des règles satisfaites ; i écarté si niveau(i) ≥ niveau(u) + 2",
+        (
+            "Ne connaît que le niveau et le thème : pas de prérequis fins entre cours.",
+            "Des règles fixes : elles ne s’améliorent pas avec les données.",
+        ),
+        Progression(),
+        {"easier": _EASIER},
+        sources=("progression.py", "base.py"),
+    ),
+    # --- Hybrids --------------------------------------------------------------------------
+    Spec(
+        "hybrid_weighted",
+        "Hybride pondéré",
+        "hybrid",
+        "Contenu, collaboratif, règles et popularité fusionnés par rang ; une composante "
+        "impossible est simplement ignorée.",
+        (
+            "Classer tous les candidats avec TF-IDF, k-NN sur les cours, les règles et la "
+            "popularité.",
+            "Fusionner : chaque composante m apporte w_m / (60 + rang).",
+            "Garder la raison de la composante qui contribue le plus.",
+        ),
+        "score(i) = Σ_m w_m / (60 + rang_m(i))   (fusion par rang réciproque)",
+        (
+            "Les poids se règlent par évaluation (étape 11).",
+            "La fusion par rang ignore l’ampleur des écarts de score.",
+        ),
+        HybridWeighted(),
+        {
+            "w_content": p.number("Poids contenu", _FUSION_WEIGHT, 1.0, 0.0, 5.0),
+            "w_collaborative": p.number("Poids collaboratif", _FUSION_WEIGHT, 1.0, 0.0, 5.0),
+            "w_rules": p.number("Poids règles", _FUSION_WEIGHT, 0.5, 0.0, 5.0),
+            "w_popular": p.number("Poids popularité", _FUSION_WEIGHT, 0.2, 0.0, 5.0),
+            "fusion": p.choice(
+                "Fusion",
+                "Par rang (robuste aux échelles) ou par score normalisé (garde les écarts).",
+                "rank",
+                {"rank": "Par rang", "score": "Par score normalisé"},
+            ),
+        },
+        sources=("hybrid_weighted.py", "fusion.py"),
+    ),
+    Spec(
+        "hybrid_switching",
+        "Hybride à bascule",
+        "hybrid",
+        "Contenu pour les nouveaux venus, collaboratif dès qu’il y a un historique : la "
+        "réponse classique au démarrage à froid.",
+        (
+            "Si l’apprenant a suivi moins de cours que le seuil : TF-IDF sur son profil.",
+            "Sinon : k-NN sur les cours, et TF-IDF si celui-ci ne peut pas classer.",
+        ),
+        "méthode(u) = TF-IDF si |historique(u)| < seuil, sinon k-NN cours",
+        ("Une seule méthode à la fois : aucun cumul des forces.",),
+        HybridSwitching(),
+        {
+            "min_history": p.integer(
+                "Seuil d’historique",
+                "Nombre de cours suivis à partir duquel le collaboratif prend le relais.",
+                2,
+                1,
+                20,
+            )
+        },
+        sources=("hybrid_switching.py",),
+    ),
+    Spec(
+        "hybrid_cascade",
+        "Hybride en cascade",
+        "hybrid",
+        "Les méthodes proposent, les règles pédagogiques filtrent et réordonnent.",
+        (
+            "Étape 1 : l’hybride pondéré (sans règles) propose les meilleurs candidats.",
+            "Étape 2 : écarter ceux que les règles refusent (trop difficiles, trop faciles).",
+            "Réordonner par (1 − β) · score de l’étape 1 + β · points des règles.",
+        ),
+        "final(i) = (1 − β) · s₁(i) + β · règles(i), pour i admis par les règles",
+        (
+            "Ne fait jamais apparaître un cours que l’étape 1 n’a pas proposé.",
+            "Hérite des limites des règles (niveau et thème seulement).",
+        ),
+        HybridCascade(),
+        {
+            "candidate_pool": p.integer(
+                "Candidats de l’étape 1", "Nombre de cours proposés avant filtrage.", 30, 1, 200
+            ),
+            "beta": p.number(
+                "β (poids des règles)",
+                "0 : filtrer seulement ; 1 : ordonner par les règles seules.",
+                0.3,
+                0.0,
+                1.0,
+            ),
+            "easier": _EASIER,
+        },
+        sources=("hybrid_cascade.py", "progression.py", "hybrid_weighted.py"),
     ),
 )
 

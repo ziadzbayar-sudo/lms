@@ -17,6 +17,10 @@ from datetime import datetime
 from functools import cached_property
 from typing import Any, Protocol
 
+import numpy as np
+from numpy.typing import NDArray
+from scipy import sparse
+
 
 @dataclass(frozen=True, slots=True)
 class Item:
@@ -51,6 +55,8 @@ class HistoryEntry:
     weight: float
     #: French phrase completing "… que vous ___": "suivez", "avez terminé"…
     relation: str = "suivez"
+    #: Finished: the rule-based methods infer the learner's level from it.
+    completed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,11 +72,29 @@ class Profile:
     seed: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class Community:
+    """What the *other* learners did, anonymously.
+
+    One row per learner, as (course id, weight) pairs with the same weights
+    as a profile's history (enrolled 1, finished 2, favourite +0.5). Rows
+    carry no identity and never include the learner being served, so a
+    collaborative method cannot recommend from one's own past twice.
+    Hashable, so models trained on it can be cached.
+    """
+
+    rows: tuple[tuple[tuple[str, float], ...], ...] = ()
+
+    def __len__(self) -> int:
+        return len(self.rows)
+
+
 @dataclass(frozen=True)
 class Context:
     items: tuple[Item, ...]
     profile: Profile
     now: datetime
+    community: Community = Community()
 
     def __post_init__(self) -> None:
         ids = [item.id for item in self.items]
@@ -90,6 +114,37 @@ class Context:
         """Indices of the items that may be recommended, in id order."""
         excluded = self.profile.exclude
         return [i for i, item in enumerate(self.items) if item.id not in excluded]
+
+    @cached_property
+    def interactions(self) -> sparse.csr_matrix:
+        """The community as a learners x courses matrix of weights.
+
+        Courses that left the catalogue are ignored; empty rows are kept
+        out, since a learner with nothing in the catalogue tells nothing.
+        """
+        rows, columns, weights = [], [], []
+        kept = 0
+        for row in self.community.rows:
+            cells = [(self.index[course], w) for course, w in row if course in self.index]
+            if not cells:
+                continue
+            for column, weight in cells:
+                rows.append(kept)
+                columns.append(column)
+                weights.append(weight)
+            kept += 1
+        return sparse.csr_matrix(
+            (np.asarray(weights, dtype=np.float64), (rows, columns)),
+            shape=(kept, len(self.items)),
+        )
+
+    @cached_property
+    def history_vector(self) -> NDArray[np.float64]:
+        """The served learner's history as a row over the catalogue."""
+        vector = np.zeros(len(self.items))
+        for index, entry in self.history:
+            vector[index] += entry.weight
+        return vector
 
     @cached_property
     def history(self) -> list[tuple[int, HistoryEntry]]:

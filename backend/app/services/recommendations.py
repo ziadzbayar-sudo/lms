@@ -32,7 +32,14 @@ from app.models.course import Course, CourseModule, CourseStatus, Enrollment, Le
 from app.models.recommendation import RecommenderSettings
 from app.models.user import User
 from app.recommenders import semantic
-from app.recommenders.base import Context, HistoryEntry, Item, ModelUnavailable, Profile
+from app.recommenders.base import (
+    Community,
+    Context,
+    HistoryEntry,
+    Item,
+    ModelUnavailable,
+    Profile,
+)
 from app.recommenders.parameters import InvalidParameters, validate
 from app.recommenders.registry import DEFAULT_ALGORITHM, FAMILIES, REGISTRY, Spec
 from app.recommenders.service import Result, UnknownAlgorithm, recommend
@@ -158,8 +165,42 @@ def _history(relations: dict[str, set[str]]) -> tuple[HistoryEntry, ...]:
         if "completed" in kinds:
             weight = WEIGHTS["completed"] + (WEIGHTS["favorite"] if "favorite" in kinds else 0)
         strongest = next(k for k in ("completed", "enrolled", "favorite") if k in kinds)
-        entries.append(HistoryEntry(course_id, weight, RELATIONS[strongest]))
+        entries.append(
+            HistoryEntry(course_id, weight, RELATIONS[strongest], completed="completed" in kinds)
+        )
     return tuple(entries)
+
+
+async def load_community(db: AsyncSession, *, exclude: uuid.UUID | None) -> Community:
+    """Every other active account's relations to courses, anonymously.
+
+    Rows are sorted by account id so the same data gives the same community
+    (and the same cached models), but the ids themselves are dropped.
+    """
+    relations: dict[uuid.UUID, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
+    active = select(User.id).where(User.is_active.is_(True))
+    for user_id, course_id, completed_at in (
+        await db.execute(
+            select(Enrollment.user_id, Enrollment.course_id, Enrollment.completed_at).where(
+                Enrollment.user_id.in_(active)
+            )
+        )
+    ).all():
+        relations[user_id][str(course_id)].add("completed" if completed_at else "enrolled")
+    for user_id, course_id in (
+        await db.execute(
+            select(CourseFavorite.user_id, CourseFavorite.course_id).where(
+                CourseFavorite.user_id.in_(active)
+            )
+        )
+    ).all():
+        relations[user_id][str(course_id)].add("favorite")
+    rows = tuple(
+        tuple((entry.item_id, entry.weight) for entry in _history(relations[user_id]))
+        for user_id in sorted(relations)
+        if user_id != exclude
+    )
+    return Community(rows)
 
 
 def _seed(user_id: uuid.UUID) -> int:
@@ -277,7 +318,12 @@ async def for_learner(
 ) -> RecommendationList:
     now = utcnow()
     config = await get_config(db)
-    context = Context(await load_items(db, now), await load_profile(db, user), now)
+    context = Context(
+        await load_items(db, now),
+        await load_profile(db, user),
+        now,
+        await load_community(db, exclude=user.id),
+    )
     result = await _run(
         context, config.algorithm, limit=limit, parameters=config.parameters, fill=True
     )
@@ -434,6 +480,7 @@ def _preview_profile(request: PreviewRequest, known: Iterable[str]) -> Profile:
         interests=tuple(request.interests),
         history=_history(relations),
         exclude=frozenset(excluded),
+        level=request.level.value if request.level else None,
     )
 
 
@@ -441,7 +488,13 @@ async def preview(db: AsyncSession, algorithm: str, request: PreviewRequest) -> 
     spec = _spec(algorithm)
     now = utcnow()
     items = await load_items(db, now)
-    context = Context(items, _preview_profile(request, (item.id for item in items)), now)
+    # The composed learner is nobody: the whole community is used.
+    context = Context(
+        items,
+        _preview_profile(request, (item.id for item in items)),
+        now,
+        await load_community(db, exclude=None),
+    )
     result = await _run(
         context, spec.id, limit=request.limit, parameters=request.parameters, fill=request.fill
     )
@@ -476,6 +529,7 @@ async def preview(db: AsyncSession, algorithm: str, request: PreviewRequest) -> 
         elapsed_ms=result.elapsed_ms,
         metadata=result.metadata,
         catalogue_size=len(items),
+        community_size=context.interactions.shape[0],
         candidate_count=len(context.candidates),
         entries=entries,
     )

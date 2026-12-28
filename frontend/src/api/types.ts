@@ -470,6 +470,8 @@ export type HistoryRelation = "enrolled" | "completed" | "favorite";
 
 export interface PreviewRequest {
   interests: string[];
+  /** Declared level for the pedagogical rules; null: inferred. */
+  level: LearnerLevel | null;
   history: { course_id: string; relation: HistoryRelation }[];
   parameters: Record<string, ParameterValue>;
   limit: number;
@@ -495,6 +497,8 @@ export interface PreviewResult {
   elapsed_ms: number;
   metadata: Record<string, unknown>;
   catalogue_size: number;
+  /** Other learners with at least one course in the catalogue. */
+  community_size: number;
   candidate_count: number;
   entries: PreviewEntry[];
 }

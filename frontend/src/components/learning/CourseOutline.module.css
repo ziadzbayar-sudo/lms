@@ -17,9 +17,7 @@
   display: block;
   font-size: var(--font-size-sm);
   font-weight: 600;
-  letter-spacing: 0.02em;
   color: var(--color-text-muted);
-  text-transform: uppercase;
 }
 
 .description {
@@ -79,12 +77,12 @@
 }
 
 .done {
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-success);
 }
 
 .todo {
-  border: 2px solid var(--color-border);
+  border: 2px solid var(--color-text-muted);
 }
 
 .current {

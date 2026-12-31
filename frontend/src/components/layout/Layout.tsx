@@ -60,7 +60,6 @@ function Header() {
     <header className={styles.header}>
       <div className={styles.headerInner}>
         <Link to="/" className={styles.brand}>
-          <span aria-hidden="true" className={styles.logo} />
           {APP_NAME}
         </Link>
 

@@ -15,9 +15,7 @@
 .planTitle {
   margin-bottom: var(--space-2);
   font-size: var(--font-size-sm);
-  letter-spacing: 0.02em;
   color: var(--color-text-muted);
-  text-transform: uppercase;
 }
 
 .main {

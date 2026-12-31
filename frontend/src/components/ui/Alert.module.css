@@ -25,6 +25,6 @@
 }
 
 .info {
-  color: var(--color-primary);
+  color: var(--color-text);
   background: var(--color-primary-soft);
 }

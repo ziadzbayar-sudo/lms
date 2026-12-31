@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-import type { CourseSummary, HistoryRelation, LearnerLevel, PreviewRequest } from "@/api/types";
-import { LEVEL_OPTIONS } from "@/lib/labels";
+import type { CourseSummary, HistoryRelation, PreviewRequest } from "@/api/types";
 import { RELATION_LABELS } from "@/recommendations/lab";
 
 import styles from "./Lab.module.css";
@@ -20,14 +19,10 @@ export function ProfileComposer({
   onInterests,
   history,
   onHistory,
-  level,
-  onLevel,
 }: {
   courses: CourseSummary[];
   interests: string;
   onInterests: (text: string) => void;
-  level: LearnerLevel | null;
-  onLevel: (level: LearnerLevel | null) => void;
   history: ComposedHistory;
   onHistory: (history: ComposedHistory) => void;
 }) {
@@ -55,28 +50,6 @@ export function ProfileComposer({
       />
       <p id="lab-interests-help" className={styles.help}>
         Séparés par des virgules, comme dans « Mon compte ».
-      </p>
-
-      <label htmlFor="lab-level" className={styles.label}>
-        Niveau déclaré
-      </label>
-      <select
-        id="lab-level"
-        value={level ?? ""}
-        aria-describedby="lab-level-help"
-        onChange={(event) => {
-          onLevel(event.target.value === "" ? null : (event.target.value as LearnerLevel));
-        }}
-      >
-        <option value="">Non déclaré</option>
-        {LEVEL_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-      <p id="lab-level-help" className={styles.help}>
-        Utilisé par les règles pédagogiques ; sinon déduit des cours terminés.
       </p>
 
       <p className={styles.label} id="lab-history">

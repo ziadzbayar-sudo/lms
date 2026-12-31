@@ -6,7 +6,7 @@
   padding: var(--space-8);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow);
 }
 
@@ -67,11 +67,16 @@
 }
 
 .hero {
+  margin-bottom: var(--space-8);
   padding: var(--space-12) 0 var(--space-8);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .hero h1 {
-  font-size: 2.25rem;
+  font-size: clamp(2.5rem, 5.5vw, 3.75rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
 }
 
 .heroActions {
@@ -85,14 +90,14 @@
 
 .heroButton {
   padding: var(--space-3) var(--space-6);
-  color: #fff;
+  color: var(--color-on-primary);
   text-decoration: none;
   background: var(--color-primary);
   border-radius: var(--radius);
 }
 
 .heroButton:hover {
-  color: #fff;
+  color: var(--color-on-primary);
   background: var(--color-primary-hover);
 }
 
@@ -112,10 +117,7 @@
 }
 
 .features li {
-  padding: var(--space-6);
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  padding: var(--space-2) 0;
 }
 
 .features h2 {

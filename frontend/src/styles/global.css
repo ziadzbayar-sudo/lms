@@ -4,28 +4,77 @@
  * may only *use* these variables, so colours and spacing stay consistent.
  */
 
+/* Self-hosted fonts (SIL Open Font License, see ./fonts). */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("./fonts/bricolage-grotesque-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2020, U+20A0-20AB;
+}
+
+@font-face {
+  font-family: "Figtree";
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("./fonts/figtree-latin-wght-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+  font-family: "Figtree";
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("./fonts/figtree-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1EFF, U+2020, U+20A0-20AB;
+}
+
 :root {
-  /* Colours */
-  --color-bg: #f6f7f9;
-  --color-surface: #ffffff;
-  --color-text: #1d2430;
-  --color-text-muted: #5b6575;
-  --color-border: #d9dee6;
-  --color-primary: #1f5f8b;
-  --color-primary-hover: #174a6d;
-  --color-primary-soft: #e6f0f7;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
-  --color-success: #1e7a46;
-  --color-success-soft: #e7f5ed;
-  --color-focus: #f2a900;
+  color-scheme: dark; /* native controls (lists, scrollbars) follow the theme */
+
+  /* Colours: matte warm greys, a soft clay for actions */
+  --color-bg: #262624;
+  --color-surface: #30302e;
+  --color-surface-hover: #373734;
+  --color-text: #ecebe4;
+  --color-text-muted: #b1afa5;
+  --color-border: #45443f;
+  --color-primary: #d97757;
+  --color-primary-hover: #e89478;
+  --color-primary-soft: #3e3d39;
+  --color-chip: rgb(255 255 255 / 6%);
+  --color-on-primary: #1f1e1d;
+  --color-danger: #f29a94;
+  --color-danger-soft: #432d2b;
+  --color-success: #93cc9b;
+  --color-success-soft: #2b3a2e;
+  --color-warning: #e4bd70;
+  --color-warning-soft: #3e3625;
+  --color-focus: #f0eee6;
+
+  /* Header and code blocks */
+  --color-header: #1f1e1d;
+  --color-code: #1b1b19;
 
   /* Type */
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-size-sm: 0.875rem;
-  --font-size-md: 1rem;
+  --font-sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
+  --font-size-sm: 0.9375rem;
+  --font-size-md: 1.0625rem;
   --font-size-lg: 1.25rem;
-  --font-size-xl: 1.75rem;
+  --font-size-xl: 2.125rem;
 
   /* Space, shape, depth */
   --space-1: 0.25rem;
@@ -35,8 +84,9 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-12: 3rem;
-  --radius: 8px;
-  --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 10%);
+  --radius: 10px;
+  --radius-card: 16px;
+  --shadow: none;
   --content-width: 68rem;
 }
 
@@ -62,6 +112,9 @@ body {
 h1,
 h2,
 h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.015em;
   line-height: 1.25;
   margin: 0 0 var(--space-4);
 }
@@ -91,6 +144,18 @@ select,
 textarea,
 button {
   font: inherit;
+}
+
+button,
+input,
+progress,
+select {
+  accent-color: var(--color-primary);
+}
+
+::selection {
+  color: var(--color-on-primary);
+  background: var(--color-primary);
 }
 
 /* One visible focus style for keyboard users, everywhere. */
